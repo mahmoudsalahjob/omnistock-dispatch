@@ -1,0 +1,36 @@
+====================================================================
+SECURITY NOTES & VULNERABILITY DOCUMENTATION
+Project: OmniStock Enterprise Inventory & Warehouse Dispatch Portal
+====================================================================
+
+This document details the intentional security training vulnerabilities incorporated into specific workflows within the application for security assessment and penetration testing practice.
+
+---
+
+### 1. SQL Injection (SQLi) - Inventory Category Filter
+
+- **Location**: Backend API endpoint `GET /api/inventory?category=<input>` (`backend/server.js`)
+- **Vulnerable Parameter**: `category` query parameter.
+- **Mechanism**:
+  The backend directly concatenates the user-supplied `category` parameter into a raw SQL query string without parameterization or escaping:
+  ```javascript
+  const query = `SELECT id, item_code, name, category, stock_quantity, warehouse_location, status FROM inventory_items WHERE category = '${categoryFilter}'`;
+  ```
+- **Behavior & Enumeration Support**:
+  - **Column Count Probing**: Testers can utilize `ORDER BY` clauses (e.g., `Hardware' ORDER BY 7 --`) to determine the table's column count.
+  - **UNION-Based Probing**: Testers can inject `UNION SELECT` statements (e.g., `Hardware' UNION SELECT NULL, NULL, 'test', NULL, NULL, NULL, NULL --`) to enumerate string-capable columns and extract arbitrary database schema information or records from other tables.
+
+---
+
+### 2. Stored Cross-Site Scripting (XSS) - Support Ticketing System
+
+- **Location**: Support Ticket Submission & Display (`POST /api/support`, `frontend/src/app/support/page.tsx`)
+- **Vulnerable Field**: Support ticket `message` field.
+- **Mechanism**:
+  1. **Storage**: The backend stores the user-submitted `message` directly into the database without HTML sanitization or escaping.
+  2. **Rendering**: The frontend renders ticket messages using React's `dangerouslySetInnerHTML`:
+     ```tsx
+     <div dangerouslySetInnerHTML={{ __html: t.message }} />
+     ```
+- **Behavior**:
+  - Any user submitting a ticket containing HTML or JavaScript payloads (e.g., `<script>alert(document.domain)</script>` or `<img src=x onerror=alert(1)>`) will have the script executed in the browser context of any user viewing the support tickets feed.

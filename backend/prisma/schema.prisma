@@ -1,0 +1,54 @@
+datasource db {
+  provider = "sqlite"
+  url      = "file:./omnistock.db"
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model InventoryItem {
+  id                Int      @id @default(autoincrement())
+  itemCode          String   @unique @map("item_code")
+  name              String
+  category          String
+  stockQuantity     Int      @map("stock_quantity")
+  warehouseLocation String   @map("warehouse_location")
+  status            String   @default("active")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  @@map("inventory_items")
+}
+
+model Shipment {
+  id             Int      @id @default(autoincrement())
+  trackingNumber String   @unique @map("tracking_number")
+  destination    String
+  carrier        String
+  status         String   @default("Dispatched")
+  dispatchedAt   DateTime @default(now()) @map("dispatched_at")
+
+  @@map("shipments")
+}
+
+model SupportTicket {
+  id           Int      @id @default(autoincrement())
+  customerName String   @map("customer_name")
+  subject      String
+  message      String
+  status       String   @default("Open")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  @@map("support_tickets")
+}
+
+model Supplier {
+  id            Int     @id @default(autoincrement())
+  name          String
+  contactEmail  String  @map("contact_email")
+  category      String
+  leadTimeDays  Int     @map("lead_time_days")
+  rating        Float   @default(5.0)
+
+  @@map("suppliers")
+}
