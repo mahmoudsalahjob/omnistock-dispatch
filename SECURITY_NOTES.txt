@@ -3,12 +3,11 @@ SECURITY NOTES & VULNERABILITY DOCUMENTATION
 Project: OmniStock Enterprise Inventory & Warehouse Dispatch Portal
 ====================================================================
 
-This document details the intentional security training vulnerabilities incorporated into specific workflows within the application for security assessment and penetration testing practice.
+This document details the intentional security training vulnerabilities incorporated into specific workflows within the application, as well as the hardening applied to all other fields and flows.
 
 ---
 
-### 1. SQL Injection (SQLi) - Inventory Category Filter
-
+### 1. Flow A: SQL Injection (SQLi) Only — Inventory Category Filter
 - **Location**: Backend API endpoint `GET /api/inventory?category=<input>` (`backend/server.js`)
 - **Vulnerable Parameter**: `category` query parameter.
 - **Mechanism**:
@@ -18,19 +17,24 @@ This document details the intentional security training vulnerabilities incorpor
   ```
 - **Behavior & Enumeration Support**:
   - **Column Count Probing**: Testers can utilize `ORDER BY` clauses (e.g., `Hardware' ORDER BY 7 --`) to determine the table's column count.
-  - **UNION-Based Probing**: Testers can inject `UNION SELECT` statements (e.g., `Hardware' UNION SELECT NULL, NULL, 'test', NULL, NULL, NULL, NULL --`) to enumerate string-capable columns and extract arbitrary database schema information or records from other tables.
+  - **UNION-Based Probing**: Testers can inject `UNION SELECT` statements (e.g., `Hardware' UNION SELECT NULL, NULL, 'test', NULL, NULL, NULL, NULL --`) to enumerate string-capable columns and extract arbitrary database schema information or records.
+- **XSS Hardening**: All inventory catalog fields rendered on the frontend (`frontend/src/app/inventory/page.tsx`) use standard React text nodes (`<td>{item.name}</td>`), ensuring proper output escaping and **zero XSS vulnerability** on this flow.
 
 ---
 
-### 2. Stored Cross-Site Scripting (XSS) - Support Ticketing System
-
+### 2. Flow B: Stored Cross-Site Scripting (XSS) Only — Support Tickets
 - **Location**: Support Ticket Submission & Display (`POST /api/support`, `frontend/src/app/support/page.tsx`)
 - **Vulnerable Field**: Support ticket `message` field.
 - **Mechanism**:
-  1. **Storage**: The backend stores the user-submitted `message` directly into the database without HTML sanitization or escaping.
+  1. **Storage**: The backend stores the user-submitted `message` directly into the database without HTML sanitization.
   2. **Rendering**: The frontend renders ticket messages using React's `dangerouslySetInnerHTML`:
      ```tsx
      <div dangerouslySetInnerHTML={{ __html: t.message }} />
      ```
-- **Behavior**:
-  - Any user submitting a ticket containing HTML or JavaScript payloads (e.g., `<script>alert(document.domain)</script>` or `<img src=x onerror=alert(1)>`) will have the script executed in the browser context of any user viewing the support tickets feed.
+  - Any user submitting a ticket containing HTML or JavaScript payloads (e.g., `<script>alert(document.domain)</script>`) will have the script executed in the browser context of users viewing the feed.
+- **SQLi Hardening**: All database operations for support tickets (`prisma.supportTicket.create`, `prisma.supportTicket.findMany`) use Prisma ORM's strictly parameterized queries, providing **zero SQLi vulnerability** on this flow.
+
+---
+
+### 3. Hardened Fields & Flows
+- All other inputs, query parameters, search bars, forms, and rendered UI outputs across shipments, suppliers, dashboard telemetry, and support ticket metadata (`customerName`, `subject`, status) are strictly secured against both SQL Injection (via Prisma ORM safe parameterization) and Cross-Site Scripting (via standard React output escaping).
